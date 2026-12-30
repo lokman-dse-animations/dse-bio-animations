@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>蠕動 — 肌肉收縮和鬆弛使食物沿消化道移動</title>
+<style>
+  :root {
+    --bg: #f7f9fc;
+    --panel: #ffffff;
+    --ink: #1a2332;
+    --muted: #5a6a7a;
+    --accent: #2c5aa0;
+    --accent-soft: #e8f0fa;
+    --border: #d0dae6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC",
+                 "Heiti TC", "Source Han Sans TC", sans-serif;
+  }
+  body { display: flex; flex-direction: column; min-height: 100vh; overflow-x: hidden; max-width: 100%; }
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 1.35rem; font-weight: 700; color: var(--accent); letter-spacing: 0.02em; }
+  header .sub { font-size: 0.9rem; color: var(--muted); }
+  .main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 16px;
+    padding: 16px 24px 12px;
+    max-width: 1400px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .stage-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 2px 8px rgba(26,35,50,0.06);
+    min-width: 0;
+  }
+  .canvas-box {
+    position: relative;
+    width: 100%;
+    background: linear-gradient(180deg, #eef4fb 0%, #f8fafc 45%, #eef4fb 100%);
+    aspect-ratio: 16 / 10;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+  .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    background: #fafcfe;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.12); flex-shrink: 0; }
+  .swatch.rect { border-radius: 3px; width: 18px; height: 12px; }
+  .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: 0 2px 8px rgba(26,35,50,0.06);
+  }
+  .card h2 { font-size: 0.95rem; color: var(--accent); margin-bottom: 8px; }
+  .scene-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; line-height: 1.35; }
+  .scene-desc { font-size: 0.92rem; line-height: 1.55; color: var(--ink); }
+  .scene-desc strong { color: var(--accent); }
+  .def-box {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
+  .steps { display: flex; flex-direction: column; gap: 6px; }
+  .step-btn {
+    text-align: left; border: 1px solid var(--border); background: #fff;
+    border-radius: 8px; padding: 8px 12px; font: inherit; font-size: 0.88rem;
+    cursor: pointer; color: var(--ink);
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .step-btn:hover { background: var(--accent-soft); }
+  .step-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .step-btn .num { display: inline-block; width: 1.4em; opacity: 0.7; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn {
+    border: none; border-radius: 8px; padding: 8px 14px; font: inherit;
+    font-size: 0.88rem; font-weight: 600; cursor: pointer;
+    background: var(--accent); color: #fff;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn.secondary { background: #eef2f7; color: var(--ink); }
+  .btn.secondary:hover { background: #e0e8f0; }
+  .btn.on { background: #b5651d; color: #fff; }
+  .hint { font-size: 0.78rem; color: var(--muted); line-height: 1.45; margin-top: 10px; }
+  footer { text-align: center; padding: 8px 16px 14px; font-size: 0.75rem; color: var(--muted); }
+  kbd {
+    display: inline-block; padding: 1px 6px; border: 1px solid var(--border);
+    border-radius: 4px; background: #fff; font-family: ui-monospace, monospace; font-size: 0.85em;
+  }
+  @media (max-width: 960px) {
+    .main { grid-template-columns: minmax(0, 1fr); padding: 10px 10px 8px; gap: 10px; }
+    header { padding: 10px 12px; gap: 4px 12px; }
+    header h1 { font-size: 1.15rem; }
+    .canvas-box { width: 100%; aspect-ratio: 16 / 10; max-height: 60vh; }
+    .controls { flex-wrap: wrap; }
+    .steps { flex-direction: row; flex-wrap: wrap; }
+    .step-btn { flex: 1 1 45%; }
+    .legend-bar { padding: 8px 10px; gap: 6px 12px; }
+  }
+  @media (max-width: 480px) {
+    .step-btn { flex: 1 1 100%; }
+    .btn { padding: 8px 12px; }
+  }
+  .top-back {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0.85rem 1.25rem 0;
+    text-align: left;
+  }
+  .top-back a {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .top-back a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="top-back"><a href="f4-l7-nutrition.html">← 返回課次目錄</a></div>
+<header>
+  <h1>蠕動：肌肉的收縮和鬆弛</h1>
+  <span class="sub">中四生物 · 第七章 人的營養 · 圖7.9、圖7.10</span>
+</header>
+
+<div class="main">
+  <div class="stage-wrap">
+    <div class="canvas-box">
+      <canvas id="cv" width="1280" height="800" aria-label="蠕動動畫"></canvas>
+    </div>
+    <div class="legend-bar">
+      <span class="legend-item"><span class="swatch rect" style="background:#f3c27a;border-color:#c98a3a"></span>縱肌（外層）</span>
+      <span class="legend-item"><span class="swatch rect" style="background:#e58aa6;border-color:#b8506f"></span>環肌（內層）</span>
+      <span class="legend-item"><span class="swatch rect" style="background:#fdf3dc;border-color:#d9c39a"></span>黏膜／管腔</span>
+      <span class="legend-item"><span class="swatch rect" style="background:#f6dfb8;border-color:#c9a36a"></span>結締組織</span>
+      <span class="legend-item"><span class="swatch" style="background:#d9b27c"></span>食團</span>
+      <span class="legend-item"><span class="swatch" style="background:#7cc4a4"></span>消化液</span>
+      <span class="legend-item"><span class="swatch rect" style="background:#6a3fb5"></span>食團移動的方向</span>
+    </div>
+  </div>
+
+  <aside class="side">
+    <div class="card">
+      <div class="scene-title" id="sceneTitle"></div>
+      <p class="scene-desc" id="sceneDesc"></p>
+      <div class="def-box" id="defBox"></div>
+    </div>
+    <div class="card">
+      <h2>場景選單</h2>
+      <div class="steps" id="steps"></div>
+    </div>
+    <div class="card">
+      <h2>播放控制</h2>
+      <div class="controls">
+        <button class="btn" id="btnPlay" type="button">暫停</button>
+        <button class="btn secondary" id="btnPrev" type="button">上一步</button>
+        <button class="btn secondary" id="btnNext" type="button">下一步</button>
+        <button class="btn secondary" id="btnRestart" type="button">重設</button>
+        <button class="btn secondary" id="btnSlow" type="button">慢速</button>
+      </div>
+      <p class="hint">
+        鍵盤：<kbd>←</kbd><kbd>→</kbd> 切換場景 · <kbd>空白鍵</kbd> 暫停／播放 · <kbd>R</kbd> 重設 · <kbd>S</kbd> 慢速<br>
+        暫停時畫面停在可閱讀的一格，方便講解食團後方與前方的肌肉狀態。
+      </p>
+    </div>
+  </aside>
+</div>
+
+<footer>
+  原創教學動畫 · 概念對應《香港中學文憑生物學 概念與應用》第七章 人的營養 圖7.9、圖7.10 · 離線單檔
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  const canvas = document.getElementById("cv");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  const FONT = "'Noto Sans TC', 'Noto Sans CJK TC', 'Microsoft JhengHei', 'PingFang TC', sans-serif";
+
+  const COL = {
+    longi: "#f3c27a", longiEdge: "#c98a3a", longiFibre: "#c98a3a",
+    circ: "#e58aa6", circEdge: "#b8506f", circFibre: "#b8506f",
+    mucosa: "#fdf3dc", mucosaEdge: "#d9c39a",
+    conn: "#f6dfb8", connEdge: "#b08a55",
+    lumen: "#fffdf6",
+    bolus: "#d9b27c", bolusEdge: "#9c7440",
+    juice: "#7cc4a4",
+    arrow: "#6a3fb5",
+    ink: "#1a2332", muted: "#5a6a7a", accent: "#2c5aa0",
+    contract: "#c0392b", relax: "#2e7d4f"
+  };
+
+  const scenes = [
+    {
+      id: "layers",
+      name: "消化道壁的兩層平滑肌",
+      title: "場景 1：消化道壁的兩層平滑肌",
+      desc: "食團被吞嚥後會進入食道。從食道至肛門的消化道壁都由<strong>兩層平滑肌</strong>組成：<br>▶ 外層<strong>縱肌</strong>順著消化道延伸。<br>▶ 內層<strong>環肌</strong>則環繞着消化道。",
+      def: "<strong>圖7.9 小腸的橫切面</strong>（示意圖）：由外至內可見結締組織、縱肌、環肌，中央是管腔。"
+    },
+    {
+      id: "circ",
+      name: "環肌的收縮與鬆弛",
+      title: "場景 2：環肌的收縮與鬆弛",
+      desc: "<strong>環肌收縮</strong> → 環肌環繞消化道收緊，該處消化道的<strong>管腔收窄</strong>。<br><strong>環肌鬆弛</strong> → 管腔<strong>擴大</strong>。",
+      def: "環肌是<strong>內層</strong>平滑肌，環繞着消化道。"
+    },
+    {
+      id: "longi",
+      name: "縱肌的收縮與鬆弛",
+      title: "場景 3：縱肌的收縮與鬆弛",
+      desc: "<strong>縱肌收縮</strong> → 該段消化道<strong>縮短</strong>，管腔<strong>擴大</strong>。<br><strong>縱肌鬆弛</strong> → 該段消化道<strong>伸長</strong>。",
+      def: "縱肌是<strong>外層</strong>平滑肌，順著消化道延伸。"
+    },
+    {
+      id: "peri",
+      name: "蠕動：食團後方與前方",
+      title: "場景 4：蠕動 — 食團後方與前方",
+      desc: "消化道肌肉的<strong>蠕動</strong>把食團沿食道和消化道其他部分推向前。蠕動是指消化道肌肉<strong>波浪式交替的收縮</strong>。<br>當食團後方的環肌收縮，而縱肌鬆弛，使食團後方消化道的管腔收窄，這樣可把食團推向前。<br>要讓食團能夠通過，在食團前方消化道的管腔就要擴大。於是食團前方的環肌會鬆弛，而縱肌收縮。",
+      def: "<strong>在食團後方：</strong>環肌收縮。縱肌鬆弛。<br><strong>在食團前方：</strong>環肌鬆弛。縱肌收縮。"
+    },
+    {
+      id: "wave",
+      name: "蠕動波向前推進",
+      title: "場景 5：蠕動波向前推進",
+      desc: "食團後方的收窄和食團前方的擴大不斷<strong>向前移動</strong>，形成波浪式交替的收縮，食團便沿<strong>食團移動的方向</strong>被推向前。",
+      def: "留意標示「在食團後方」和「在食團前方」的方框會跟隨食團一起向前移動。"
+    },
+    {
+      id: "mix",
+      name: "蠕動有助混合",
+      title: "場景 6：蠕動有助混合",
+      desc: "<strong>蠕動亦有助把食團和消化液混合</strong>，促進消化。",
+      def: "消化道肌肉波浪式交替的收縮，使食團和消化液互相攪動、混合。"
+    }
+  ];
+
+  let sceneIndex = 0;
+  let playing = true;
+  let slow = false;
+  let t0 = performance.now();
+  let sceneT = 0;
+
+  const stepsEl = document.getElementById("steps");
+  const titleEl = document.getElementById("sceneTitle");
+  const descEl = document.getElementById("sceneDesc");
+  const defEl = document.getElementById("defBox");
+  const btnPlay = document.getElementById("btnPlay");
+  const btnSlow = document.getElementById("btnSlow");
+
+  scenes.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "step-btn" + (i === 0 ? " active" : "");
+    b.innerHTML = '<span class="num">' + (i + 1) + ".</span> " + s.name;
+    b.addEventListener("click", () => goScene(i));
+    stepsEl.appendChild(b);
+  });
+
+  function updateUI() {
+    titleEl.textContent = scenes[sceneIndex].title;
+    descEl.innerHTML = scenes[sceneIndex].desc;
+    defEl.innerHTML = scenes[sceneIndex].def;
+    [...stepsEl.children].forEach((el, i) => el.classList.toggle("active", i === sceneIndex));
+    btnPlay.textContent = playing ? "暫停" : "播放";
+    btnSlow.textContent = slow ? "正常速度" : "慢速";
+    btnSlow.classList.toggle("on", slow);
+  }
+
+  function goScene(i) {
+    sceneIndex = (i + scenes.length) % scenes.length;
+    sceneT = 0;
+    t0 = performance.now();
+    updateUI();
+  }
+  function restartScene() {
+    sceneT = 0;
+    t0 = performance.now();
+  }
+  function togglePlay() {
+    playing = !playing;
+    if (playing) t0 = performance.now() - sceneT * 1000 / (slow ? 0.45 : 1);
+    updateUI();
+  }
+  function toggleSlow() { slow = !slow; updateUI(); }
+
+  // ---------- helpers ----------
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smoothstep(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+  function gauss(d, s) { return Math.exp(-(d * d) / (2 * s * s)); }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function text(str, x, y, size, color, align, weight) {
+    ctx.font = (weight || "normal") + " " + size + "px " + FONT;
+    ctx.fillStyle = color || COL.ink;
+    ctx.textAlign = align || "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(str, x, y);
+  }
+
+  function labelLine(x1, y1, x2, y2) {
+    ctx.save();
+    ctx.strokeStyle = "#4a5568";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function shade(hex, amt) {
+    // amt > 0 lighten, < 0 darken
+    const n = parseInt(hex.slice(1), 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    if (amt >= 0) { r += (255 - r) * amt; g += (255 - g) * amt; b += (255 - b) * amt; }
+    else { r *= (1 + amt); g *= (1 + amt); b *= (1 + amt); }
+    return "rgb(" + Math.round(r) + "," + Math.round(g) + "," + Math.round(b) + ")";
+  }
+
+  // ---------- cross section (圖7.9 style) ----------
+  // state: cC = circular contraction 0..1 (0.5 resting), lC = longitudinal contraction 0..1
+  function crossRadii(R, cC, lC) {
+    const lumen = R * (0.40 - 0.22 * (cC - 0.5) * 2 * 0.5 + 0.10 * (lC - 0.5) * 2 * 0.5);
+    const muc = R * 0.10;
+    const circ = R * (0.20 + 0.10 * (cC - 0.5) * 2);
+    const longi = R * (0.13 + 0.05 * (lC - 0.5) * 2);
+    const conn = R * 0.035;
+    return { lumen: lumen, muc: muc, circ: circ, longi: longi, conn: conn };
+  }
+
+  function ring(cx, cy, rOuter, rInner, fill) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
+    ctx.arc(cx, cy, Math.max(0.1, rInner), 0, Math.PI * 2, true);
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+
+  function drawCrossSection(cx, cy, R, cC, lC, opts) {
+    opts = opts || {};
+    const r = crossRadii(R, cC, lC);
+    const rMuc = r.lumen + r.muc;
+    const rCirc = rMuc + r.circ;
+    const rLong = rCirc + r.longi;
+    const rConn = rLong + r.conn;
+
+    ctx.save();
+    // connective tissue (outermost)
+    ctx.beginPath(); ctx.arc(cx, cy, rConn, 0, Math.PI * 2);
+    ctx.fillStyle = COL.conn; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = COL.connEdge; ctx.stroke();
+
+    // longitudinal muscle: outer muscle layer; fibres run along the canal → seen end-on as dots
+    ring(cx, cy, rLong, rCirc, shade(COL.longi, -0.18 * (lC - 0.5) * 2 * 0.6));
+    const dotR = Math.max(2.2, R * 0.017) * (1 + 0.35 * (lC - 0.5) * 2);
+    ctx.fillStyle = "#b5762a";
+    const rows = 2;
+    for (let row = 0; row < rows; row++) {
+      const rr = rCirc + (row + 0.5) * (rLong - rCirc) / rows;
+      const n = Math.max(12, Math.round(2 * Math.PI * rr / (R * 0.085)));
+      for (let i = 0; i < n; i++) {
+        const a = (i + (row % 2) * 0.5) / n * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, dotR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // circular muscle: inner muscle layer; fibres ring the canal → concentric arcs
+    ring(cx, cy, rCirc, rMuc, shade(COL.circ, -0.16 * (cC - 0.5) * 2));
+    ctx.strokeStyle = "rgba(150, 50, 85, 0.55)";
+    ctx.lineWidth = Math.max(1.5, R * 0.008);
+    const bands = 4;
+    for (let k = 1; k < bands; k++) {
+      const rr = rMuc + k * (rCirc - rMuc) / bands;
+      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+    }
+    // short radial marks suggesting the circular fibres wrapping around
+    ctx.strokeStyle = "rgba(150, 50, 85, 0.35)";
+    const nm = 48;
+    for (let i = 0; i < nm; i++) {
+      const a = i / nm * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * (rMuc + 2), cy + Math.sin(a) * (rMuc + 2));
+      ctx.lineTo(cx + Math.cos(a) * (rCirc - 2), cy + Math.sin(a) * (rCirc - 2));
+      ctx.stroke();
+    }
+
+    // mucosa with folds
+    ctx.beginPath(); ctx.arc(cx, cy, rMuc, 0, Math.PI * 2);
+    ctx.fillStyle = COL.mucosa; ctx.fill();
+
+    // lumen: star/folded outline
+    const folds = 7;
+    ctx.beginPath();
+    const steps = 240;
+    for (let i = 0; i <= steps; i++) {
+      const a = i / steps * Math.PI * 2;
+      const wob = 0.80 + 0.20 * Math.cos(folds * a + 0.6) * Math.cos(folds * a + 0.6);
+      const rr = r.lumen * wob + r.muc * 0.15;
+      const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = opts.lumenColor || "#ffffff";
+    ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "#e2cfaa"; ctx.stroke();
+
+    // layer boundaries
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(120,80,40,0.45)";
+    ctx.beginPath(); ctx.arc(cx, cy, rLong, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "rgba(150,60,90,0.45)";
+    ctx.beginPath(); ctx.arc(cx, cy, rCirc, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    return { rLumen: r.lumen, rMuc: rMuc, rCirc: rCirc, rLong: rLong, rConn: rConn };
+  }
+
+  // ---------- longitudinal tube (圖7.10 style) ----------
+  // Geometry of the tube at position x, given bolus centre b.
+  const TUBE = { x0: 120, x1: 1180, cy: 500 };
+
+  function tubeGeom(x, b, opt) {
+    opt = opt || {};
+    const d = x - b;
+    const behind = b == null ? 0 : gauss(d + 150, 72);
+    const front = b == null ? 0 : gauss(d - 175, 95);
+    const near = b == null ? 0 : gauss(d, 60);
+    // muscle states: 0 relaxed .. 1 contracted; resting 0.45
+    let cC = 0.45 + 0.55 * behind - 0.45 * front;
+    let lC = 0.45 - 0.45 * behind + 0.55 * front;
+    if (opt.mix) {
+      const ph = opt.phase || 0;
+      const w = Math.sin(x * 0.012 - ph);
+      cC = 0.45 + 0.4 * w;
+      lC = 0.45 - 0.4 * w;
+    }
+    cC = clamp(cC, 0, 1); lC = clamp(lC, 0, 1);
+    let lumen = 80 - 58 * behind + 30 * front;
+    // lumen around the bolus fits the bolus
+    lumen = lerp(lumen, Math.max(lumen, 74), near);
+    if (opt.mix) lumen = 78 - 34 * Math.sin(x * 0.012 - (opt.phase || 0));
+    const muc = 12;
+    const circ = 30 + 16 * (cC - 0.45);
+    const longi = 24 + 12 * (lC - 0.45);
+    const inner = lumen + muc;
+    const circOut = inner + circ;
+    const outer = circOut + longi;
+    return { lumen: lumen, inner: inner, circOut: circOut, outer: outer, cC: cC, lC: lC, behind: behind, front: front };
+  }
+
+  function pathBand(xs, top, bot, cy) {
+    ctx.beginPath();
+    xs.forEach((x, i) => { const y = cy - top[i]; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    for (let i = xs.length - 1; i >= 0; i--) ctx.lineTo(xs[i], cy + bot[i]);
+    ctx.closePath();
+  }
+
+  function drawTube(b, opt) {
+    opt = opt || {};
+    const cy = TUBE.cy;
+    const xs = [];
+    for (let x = TUBE.x0; x <= TUBE.x1; x += 6) xs.push(x);
+    if (xs[xs.length - 1] !== TUBE.x1) xs.push(TUBE.x1);
+    const G = xs.map(x => tubeGeom(x, b, opt));
+    const outer = G.map(g => g.outer), circOut = G.map(g => g.circOut), inner = G.map(g => g.inner), lumen = G.map(g => g.lumen);
+
+    ctx.save();
+    // connective tissue rim
+    ctx.lineJoin = "round";
+    pathBand(xs, outer.map(v => v + 7), outer.map(v => v + 7), cy);
+    ctx.fillStyle = COL.conn; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = COL.connEdge; ctx.stroke();
+
+    // longitudinal muscle (outer layer)
+    pathBand(xs, outer, outer, cy);
+    ctx.fillStyle = COL.longi; ctx.fill();
+
+    // circular muscle (inner layer)
+    pathBand(xs, circOut, circOut, cy);
+    ctx.fillStyle = COL.circ; ctx.fill();
+
+    // mucosa
+    pathBand(xs, inner, inner, cy);
+    ctx.fillStyle = COL.mucosa; ctx.fill();
+
+    // lumen
+    pathBand(xs, lumen, lumen, cy);
+    ctx.fillStyle = COL.lumen; ctx.fill();
+
+    // clip to tube for fibres
+    // longitudinal fibres: lines running along the canal, in the outer layer
+    ctx.save();
+    pathBand(xs, outer, outer, cy);
+    ctx.clip();
+    for (let k = 0; k < 3; k++) {
+      const f = (k + 0.5) / 3;
+      [-1, 1].forEach(sgn => {
+        ctx.beginPath();
+        xs.forEach((x, i) => {
+          const y = cy + sgn * lerp(circOut[i], outer[i], f);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = "rgba(170, 110, 35, 0.75)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+    }
+    ctx.restore();
+
+    // circular muscle fibres: ring the canal → in longitudinal section seen as short bands across the layer
+    ctx.save();
+    pathBand(xs, circOut, circOut, cy);
+    ctx.clip();
+    pathBand(xs, inner, inner, cy);
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+    // redraw circular layer properly: fill band between inner and circOut
+    ctx.beginPath();
+    xs.forEach((x, i) => { const y = cy - circOut[i]; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    for (let i = xs.length - 1; i >= 0; i--) ctx.lineTo(xs[i], cy - inner[i]);
+    ctx.closePath(); ctx.fillStyle = COL.circ; ctx.fill();
+    ctx.beginPath();
+    xs.forEach((x, i) => { const y = cy + inner[i]; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    for (let i = xs.length - 1; i >= 0; i--) ctx.lineTo(xs[i], cy + circOut[i]);
+    ctx.closePath(); ctx.fillStyle = COL.circ; ctx.fill();
+    ctx.restore();
+
+    // state tint: contracted muscle darker, relaxed paler
+    ctx.save();
+    for (let i = 0; i < xs.length - 1; i++) {
+      const x = xs[i], x2 = xs[i + 1] + 0.5;
+      const g = G[i];
+      // circular layer tint
+      const cTint = (g.cC - 0.45);
+      [-1, 1].forEach(sgn => {
+        ctx.fillStyle = cTint > 0 ? "rgba(140, 20, 60," + (0.42 * cTint / 0.55) + ")" : "rgba(255, 235, 242," + (0.55 * -cTint / 0.45) + ")";
+        ctx.beginPath();
+        const a1 = sgn < 0 ? cy - circOut[i] : cy + inner[i];
+        const a2 = sgn < 0 ? cy - inner[i] : cy + circOut[i];
+        ctx.rect(x, a1, x2 - x, a2 - a1);
+        ctx.fill();
+      });
+      const lTint = (g.lC - 0.45);
+      [-1, 1].forEach(sgn => {
+        ctx.fillStyle = lTint > 0 ? "rgba(170, 95, 10," + (0.40 * lTint / 0.55) + ")" : "rgba(255, 246, 225," + (0.6 * -lTint / 0.45) + ")";
+        const a1 = sgn < 0 ? cy - outer[i] : cy + circOut[i];
+        const a2 = sgn < 0 ? cy - circOut[i] : cy + outer[i];
+        ctx.fillRect(x, a1, x2 - x, a2 - a1);
+      });
+    }
+    ctx.restore();
+
+    // circular fibre ticks across the circular layer
+    ctx.save();
+    ctx.strokeStyle = "rgba(140, 45, 80, 0.55)";
+    ctx.lineWidth = 2;
+    for (let x = TUBE.x0 + 14; x < TUBE.x1 - 6; x += 16) {
+      const g = tubeGeom(x, b, opt);
+      [-1, 1].forEach(sgn => {
+        ctx.beginPath();
+        ctx.moveTo(x, cy + sgn * (g.inner + 3));
+        ctx.lineTo(x, cy + sgn * (g.circOut - 3));
+        ctx.stroke();
+      });
+    }
+    ctx.restore();
+
+    // segment markers: spacing shows longitudinal muscle length (contracted → closer, relaxed → farther)
+    ctx.save();
+    let u = 0;
+    let nextMark = TUBE.x0 + 30;
+    const marks = [];
+    for (let x = TUBE.x0; x <= TUBE.x1; x += 3) {
+      const g = tubeGeom(x, b, opt);
+      const stretch = 1 + 0.55 * (0.45 - g.lC) / 0.45 * (g.lC < 0.45 ? 1 : 0) - 0.35 * Math.max(0, g.lC - 0.45) / 0.55;
+      u += 3 / stretch; // material coordinate
+      if (x >= nextMark) { marks.push(x); nextMark = x + 1e9; }
+      if (marks.length && x - marks[marks.length - 1] >= 0) {}
+    }
+    ctx.restore();
+
+    // boundaries
+    ctx.save();
+    ctx.lineWidth = 2;
+    [[circOut, "rgba(150, 70, 40, 0.55)"], [inner, "rgba(190, 150, 90, 0.7)"], [lumen, "rgba(200, 170, 120, 0.6)"]].forEach(pair => {
+      const arr = pair[0];
+      [-1, 1].forEach(sgn => {
+        ctx.beginPath();
+        xs.forEach((x, i) => { const y = cy + sgn * arr[i]; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        ctx.strokeStyle = pair[1];
+        ctx.stroke();
+      });
+    });
+    // tube ends
+    ctx.strokeStyle = COL.connEdge; ctx.lineWidth = 3;
+    [0, xs.length - 1].forEach(i => {
+      ctx.beginPath();
+      ctx.moveTo(xs[i], cy - outer[i] - 7);
+      ctx.lineTo(xs[i], cy + outer[i] + 7);
+      ctx.stroke();
+    });
+    ctx.restore();
+
+    // segment rings drawn as short bands across both muscle layers, spaced by longitudinal state
+    drawSegmentMarks(b, opt);
+
+    // left cut face (cross section) like 圖7.10
+    if (opt.cutFace !== false) drawCutFace(b, opt);
+
+    ctx.restore();
+    return G;
+  }
+
+  function drawSegmentMarks(b, opt) {
+    const cy = TUBE.cy;
+    ctx.save();
+    ctx.strokeStyle = "rgba(90, 50, 30, 0.55)";
+    ctx.lineWidth = 2.5;
+    let x = TUBE.x0 + 70;
+    let guard = 0;
+    while (x < TUBE.x1 - 10 && guard++ < 200) {
+      const g = tubeGeom(x, b, opt);
+      [-1, 1].forEach(sgn => {
+        ctx.beginPath();
+        ctx.moveTo(x, cy + sgn * (g.circOut - 1));
+        ctx.lineTo(x, cy + sgn * (g.outer + 1));
+        ctx.stroke();
+      });
+      // spacing: contracted longitudinal → shorter spacing
+      const spacing = 46 * (1 - 0.42 * (g.lC - 0.45) / 0.55 * (g.lC > 0.45 ? 1 : 0) + 0.55 * Math.max(0, 0.45 - g.lC) / 0.45);
+      x += spacing;
+    }
+    ctx.restore();
+  }
+
+  function drawCutFace(b, opt) {
+    const cy = TUBE.cy;
+    const g = tubeGeom(TUBE.x0, b, opt);
+    const cx = TUBE.x0;
+    const sx = 0.34; // perspective squash
+    ctx.save();
+    function ell(rx, ry, fill, stroke) {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = fill; ctx.fill();
+      if (stroke) { ctx.lineWidth = 2.5; ctx.strokeStyle = stroke; ctx.stroke(); }
+    }
+    ell((g.outer + 7) * sx, g.outer + 7, COL.conn, COL.connEdge);
+    ell(g.outer * sx, g.outer, COL.longi, COL.longiEdge);
+    // dots = longitudinal fibres end-on
+    ctx.fillStyle = "#b5762a";
+    const rr = (g.outer + g.circOut) / 2;
+    for (let i = 0; i < 22; i++) {
+      const a = i / 22 * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * rr * sx, cy + Math.sin(a) * rr, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ell(g.circOut * sx, g.circOut, COL.circ, COL.circEdge);
+    ctx.strokeStyle = "rgba(150, 50, 85, 0.55)";
+    ctx.lineWidth = 2;
+    const rc = (g.circOut + g.inner) / 2;
+    ctx.beginPath(); ctx.ellipse(cx, cy, rc * sx, rc, 0, 0, Math.PI * 2); ctx.stroke();
+    ell(g.inner * sx, g.inner, COL.mucosa, COL.mucosaEdge);
+    ell(g.lumen * sx, g.lumen, "#ffffff", "#e2cfaa");
+    ctx.restore();
+  }
+
+  function drawBolus(b, opt) {
+    opt = opt || {};
+    const cy = TUBE.cy;
+    const g = tubeGeom(b, opt.mix ? null : b, opt.mix ? opt : {});
+    const ry = Math.min(66, g.lumen - 4);
+    const rx = 74;
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(b, cy, rx, ry, 0, 0, Math.PI * 2);
+    const grd = ctx.createRadialGradient(b - 20, cy - 20, 8, b, cy, rx);
+    grd.addColorStop(0, "#ecd0a2");
+    grd.addColorStop(1, COL.bolus);
+    ctx.fillStyle = grd; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = COL.bolusEdge; ctx.stroke();
+    // texture
+    ctx.fillStyle = "rgba(140, 100, 50, 0.35)";
+    [[-28, -14], [10, -24], [30, 8], [-10, 20], [-36, 16], [18, 26]].forEach(p => {
+      ctx.beginPath(); ctx.arc(b + p[0], cy + p[1] * ry / 66, 4, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  function callout(cx, top, lines, targetX, targetY, color) {
+    const size = 27;
+    ctx.font = "bold " + size + "px " + FONT;
+    let w = 0;
+    lines.forEach(l => { w = Math.max(w, ctx.measureText(l.t).width); });
+    w += 36;
+    const lh = 36;
+    const h = lines.length * lh + 16;
+    const x = clamp(cx - w / 2, 12, W - w - 12);
+    ctx.save();
+    // pointer
+    ctx.strokeStyle = "#6b7280"; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(clamp(cx, x + 16, x + w - 16), top + h);
+    ctx.lineTo(targetX, targetY);
+    ctx.stroke();
+    roundRect(x, top, w, h, 12);
+    ctx.fillStyle = "#eef3f8"; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "#c5d1df"; ctx.stroke();
+    lines.forEach((l, i) => {
+      text(l.t, x + 18, top + 16 + lh * (i + 1) - 9, size, l.c || COL.ink, "left", i === 0 ? "bold" : "bold");
+    });
+    ctx.restore();
+    return { x: x, w: w, h: h };
+  }
+
+  function directionArrow(x, y, len) {
+    ctx.save();
+    ctx.fillStyle = COL.arrow;
+    ctx.fillRect(x, y - 6, len - 22, 12);
+    ctx.beginPath();
+    ctx.moveTo(x + len, y);
+    ctx.lineTo(x + len - 26, y - 18);
+    ctx.lineTo(x + len - 26, y + 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function sceneBadge() {
+    ctx.fillStyle = "rgba(44,90,160,0.9)";
+    roundRect(W - 176, 18, 156, 40, 8);
+    ctx.fill();
+    text("步驟 " + (sceneIndex + 1) + " / " + scenes.length, W - 98, 46, 22, "#fff", "center", "bold");
+  }
+
+  function heading(str) {
+    text(str, 40, 58, 34, COL.accent, "left", "bold");
+  }
+
+  // ---------- scenes ----------
+  function drawScene1(t) {
+    heading("圖7.9　小腸的橫切面（示意）");
+    const pulse = 0; // static
+    // left: photomicrograph-like schematic
+    const L = { cx: 330, cy: 400, R: 230 };
+    drawCrossSection(L.cx, L.cy, L.R, 0.5, 0.5, { lumenColor: "#fbf6ee" });
+    ctx.save();
+    roundRect(L.cx + L.R - 62, L.cy + L.R - 18, 64, 32, 6);
+    ctx.fillStyle = "#6b8f3a"; ctx.fill();
+    text("×30", L.cx + L.R - 30, L.cy + L.R + 6, 22, "#fff", "center", "bold");
+    ctx.restore();
+
+    // right: labelled diagram
+    const Rr = { cx: 880, cy: 400, R: 220 };
+    const info = drawCrossSection(Rr.cx, Rr.cy, Rr.R, 0.5, 0.5, {});
+    const lx = 1150;
+    const labels = [
+      { t: "縱肌", y: 200, r: (info.rCirc + info.rLong) / 2, a: -1.15 },
+      { t: "環肌", y: 270, r: (info.rMuc + info.rCirc) / 2, a: -0.55 },
+      { t: "管腔", y: 400, r: 0, a: 0 },
+      { t: "結締組織", y: 560, r: (info.rLong + info.rConn) / 2, a: 0.95 }
+    ];
+    labels.forEach(lb => {
+      const tx = Rr.cx + Math.cos(lb.a) * lb.r;
+      const ty = Rr.cy + Math.sin(lb.a) * lb.r;
+      labelLine(lx - 10, lb.y - 8, tx, ty);
+      text(lb.t, lx, lb.y, 30, COL.ink, "left", "bold");
+    });
+
+    text("橫切面示意", L.cx, 690, 28, COL.muted, "center", "bold");
+    text("標記圖", Rr.cx, 690, 28, COL.muted, "center", "bold");
+
+    // fibre direction notes
+    roundRect(40, 712, 1200, 70, 12);
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+    ctx.strokeStyle = "#d0dae6"; ctx.lineWidth = 2; ctx.stroke();
+    text("外層縱肌：纖維順著消化道延伸（橫切面中見到纖維的末端，呈點狀）", 64, 742, 25, "#9a6420", "left", "bold");
+    text("內層環肌：纖維環繞着消化道（橫切面中呈環狀）", 64, 772, 25, "#a83f63", "left", "bold");
+  }
+
+  function stateTag(cx, y, str, color) {
+    ctx.font = "bold 28px " + FONT;
+    const w = ctx.measureText(str).width + 36;
+    roundRect(cx - w / 2, y, w, 46, 10);
+    ctx.fillStyle = color; ctx.fill();
+    text(str, cx, y + 33, 28, "#fff", "center", "bold");
+  }
+
+  function drawScene2(t) {
+    heading("環肌的收縮與鬆弛（橫切面）");
+    // cycle: 0-1 rest, 1-3 contract, 3-4 hold, 4-6 relax, 6-7 hold, repeat — show both states clearly
+    const period = 8;
+    const p = (t % period) / period;
+    const k = 0.5 - 0.5 * Math.cos(p * Math.PI * 2); // 0 → 1 → 0
+    const cLeft = 0.5 + 0.5 * k;   // goes to contracted
+    const cRight = 0.5 - 0.5 * k;  // goes to relaxed
+
+    const cy = 400, R = 215;
+    const A = 350, B = 930;
+    drawCrossSection(A, cy, R, cLeft, 0.5, {});
+    drawCrossSection(B, cy, R, cRight, 0.5, {});
+
+    // reference resting lumen outline (dashed) for comparison
+    [[A, cLeft], [B, cRight]].forEach(pair => {
+      const rest = crossRadii(R, 0.5, 0.5).lumen;
+      ctx.save();
+      ctx.setLineDash([8, 7]);
+      ctx.strokeStyle = "rgba(44,90,160,0.55)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(pair[0], cy, rest * 0.9, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    });
+
+    stateTag(A, 92, "環肌收縮", COL.contract);
+    stateTag(B, 92, "環肌鬆弛", COL.relax);
+    text("→ 管腔收窄", A, 690, 34, COL.contract, "center", "bold");
+    text("→ 管腔擴大", B, 690, 34, COL.relax, "center", "bold");
+    text("虛線：靜止時管腔的大小", W / 2, 740, 24, COL.accent, "center");
+
+    // small labels
+  }
+
+  // side-view segment for longitudinal muscle
+  function drawSegment(cx, cy, len, halfOuter, halfLumen, lC, cC) {
+    const x0 = cx - len / 2, x1 = cx + len / 2;
+    const longi = 26 + 12 * (lC - 0.5) * 2 * 0.5;
+    const circ = 30;
+    const inner = halfLumen + 12;
+    const circOut = inner + circ;
+    const outer = Math.max(circOut + 16, circOut + longi);
+    ctx.save();
+    // connective rim
+    roundRect(x0 - 6, cy - outer - 7, len + 12, 2 * (outer + 7), 18);
+    ctx.fillStyle = COL.conn; ctx.fill();
+    ctx.strokeStyle = COL.connEdge; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = shade(COL.longi, -0.15 * (lC - 0.5) * 2);
+    ctx.fillRect(x0, cy - outer, len, outer - circOut);
+    ctx.fillRect(x0, cy + circOut, len, outer - circOut);
+    ctx.fillStyle = COL.circ;
+    ctx.fillRect(x0, cy - circOut, len, circOut - inner);
+    ctx.fillRect(x0, cy + inner, len, circOut - inner);
+    ctx.fillStyle = COL.mucosa;
+    ctx.fillRect(x0, cy - inner, len, inner - halfLumen);
+    ctx.fillRect(x0, cy + halfLumen, len, inner - halfLumen);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x0, cy - halfLumen, len, 2 * halfLumen);
+
+    // longitudinal fibres along the canal
+    ctx.strokeStyle = "rgba(170, 110, 35, 0.8)"; ctx.lineWidth = 2;
+    for (let k = 0; k < 2; k++) {
+      const f = (k + 0.5) / 2;
+      [-1, 1].forEach(sgn => {
+        const y = cy + sgn * lerp(circOut, outer, f);
+        ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+      });
+    }
+    // circular fibre ticks
+    ctx.strokeStyle = "rgba(140, 45, 80, 0.55)";
+    const spacing = 18;
+    for (let x = x0 + 10; x < x1 - 4; x += spacing) {
+      [-1, 1].forEach(sgn => {
+        ctx.beginPath();
+        ctx.moveTo(x, cy + sgn * (inner + 3));
+        ctx.lineTo(x, cy + sgn * (circOut - 3));
+        ctx.stroke();
+      });
+    }
+    // segment markers on longitudinal layer: closer when contracted
+    ctx.strokeStyle = "rgba(90, 50, 30, 0.6)"; ctx.lineWidth = 2.5;
+    const n = 8;
+    for (let i = 1; i < n; i++) {
+      const x = x0 + len * i / n;
+      [-1, 1].forEach(sgn => {
+        ctx.beginPath();
+        ctx.moveTo(x, cy + sgn * circOut);
+        ctx.lineTo(x, cy + sgn * outer);
+        ctx.stroke();
+      });
+    }
+    // outlines
+    ctx.strokeStyle = "rgba(120,80,40,0.5)"; ctx.lineWidth = 2;
+    ctx.strokeRect(x0, cy - outer, len, 2 * outer);
+    ctx.restore();
+    return { outer: outer, x0: x0, x1: x1 };
+  }
+
+  function lengthBracket(x0, x1, y, label, color) {
+    ctx.save();
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x0, y - 12); ctx.lineTo(x0, y + 12);
+    ctx.moveTo(x0, y); ctx.lineTo(x1, y);
+    ctx.moveTo(x1, y - 12); ctx.lineTo(x1, y + 12);
+    ctx.stroke();
+    text(label, (x0 + x1) / 2, y + 38, 26, color, "center", "bold");
+    ctx.restore();
+  }
+
+  function drawScene3(t) {
+    heading("縱肌的收縮與鬆弛（縱切面）");
+    const period = 8;
+    const p = (t % period) / period;
+    const k = 0.5 - 0.5 * Math.cos(p * Math.PI * 2);
+    const baseLen = 400;
+    const lenC = baseLen * (1 - 0.28 * k);  // contracted → shorter
+    const lenR = baseLen * (1 + 0.26 * k);  // relaxed → longer
+    const lumC = 62 + 40 * k;               // contracted → lumen widens
+    const lumR = 62;
+    const cy = 390;
+    const A = 340, B = 940;
+    const sA = drawSegment(A, cy, lenC, 0, lumC, 0.5 + 0.5 * k, 0.5);
+    const sB = drawSegment(B, cy, lenR, 0, lumR, 0.5 - 0.5 * k, 0.5);
+
+    stateTag(A, 92, "縱肌收縮", COL.contract);
+    stateTag(B, 92, "縱肌鬆弛", COL.relax);
+    lengthBracket(sA.x0, sA.x1, cy + sA.outer + 50, "該段縮短", COL.contract);
+    lengthBracket(sB.x0, sB.x1, cy + sB.outer + 50, "該段伸長", COL.relax);
+    text("管腔擴大", A, cy + 10, 28, COL.accent, "center", "bold");
+    text("外層：縱肌（纖維順著消化道延伸）", W / 2, 735, 24, "#9a6420", "center", "bold");
+    text("縱肌收縮 → 該段縮短，管腔擴大　　縱肌鬆弛 → 該段伸長", W / 2, 772, 26, COL.ink, "center", "bold");
+  }
+
+  function bolusAt(t, speed, start, end) {
+    const travel = (end - start) / speed;
+    const hold = 1.2;
+    const cycle = travel + hold;
+    const tt = t % cycle;
+    const x = start + Math.min(tt, travel) * speed;
+    return { x: x, done: tt >= travel };
+  }
+
+  function drawPeristalsis(t, opt) {
+    opt = opt || {};
+    const cy = TUBE.cy;
+    const speed = opt.speed || 70;
+    const start = 400, end = 930;
+    const bp = bolusAt(t + (opt.offset || 0), speed, start, end);
+    const b = bp.x;
+    drawTube(b, {});
+    drawBolus(b, {});
+
+    // labels on cut face
+    const g0 = tubeGeom(TUBE.x0, b, {});
+    labelLine(60, 250, TUBE.x0 - 4, cy - (g0.outer + g0.circOut) / 2);
+    text("縱肌", 22, 236, 28, "#9a6420", "left", "bold");
+    labelLine(60, 720, TUBE.x0 - 4, cy + (g0.circOut + g0.inner) / 2);
+    text("環肌", 22, 752, 28, "#a83f63", "left", "bold");
+
+    // callouts follow the bolus
+    const gb = tubeGeom(b - 150, b, {});
+    const gf = tubeGeom(b + 175, b, {});
+    callout(b - 150, 110, [
+      { t: "在食團後方：" },
+      { t: "環肌收縮。", c: COL.contract },
+      { t: "縱肌鬆弛。", c: "#9a6420" }
+    ], b - 150, cy - gb.outer - 12);
+    callout(b + 175, 110, [
+      { t: "在食團前方：" },
+      { t: "環肌鬆弛。", c: COL.relax },
+      { t: "縱肌收縮。", c: "#9a6420" }
+    ], b + 175, cy - gf.outer - 12);
+
+    // bolus label
+    text("食團", b, cy + 12, 28, "#5a3d17", "center", "bold");
+
+    // direction arrow
+    const ax = 900, ay = 724;
+    directionArrow(ax, ay, 150);
+    text("食團移動的方向", ax - 14, ay + 10, 28, COL.arrow, "right", "bold");
+
+    // small state notes under the tube
+    text("後方：管腔收窄，把食團推向前", 150, 724, 25, COL.contract, "left", "bold");
+    text("前方：管腔擴大，讓食團通過", 150, 760, 25, COL.relax, "left", "bold");
+  }
+
+  function drawScene6(t) {
+    heading("蠕動亦有助把食團和消化液混合");
+    const cy = TUBE.cy;
+    const phase = t * 1.6;
+    const opt = { mix: true, phase: phase, cutFace: true };
+    drawTube(null, opt);
+    // food particles + digestive juice mixing
+    const rnd = mulberry(7);
+    const parts = [];
+    for (let i = 0; i < 46; i++) {
+      parts.push({ u: rnd(), v: rnd() * 2 - 1, kind: i % 3 === 0 ? "juice" : "food", ph: rnd() * Math.PI * 2, sp: 0.6 + rnd() * 0.8 });
+    }
+    ctx.save();
+    // clip to lumen
+    ctx.beginPath();
+    const xs = [];
+    for (let x = TUBE.x0; x <= TUBE.x1; x += 6) xs.push(x);
+    xs.forEach((x, i) => { const y = cy - tubeGeom(x, null, opt).lumen; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    for (let i = xs.length - 1; i >= 0; i--) ctx.lineTo(xs[i], cy + tubeGeom(xs[i], null, opt).lumen);
+    ctx.closePath();
+    ctx.clip();
+    parts.forEach(p => {
+      const span = TUBE.x1 - TUBE.x0 - 60;
+      let x = TUBE.x0 + 30 + ((p.u * span + t * 40) % span);
+      const lum = tubeGeom(x, null, opt).lumen;
+      const swirl = Math.sin(t * p.sp * 2 + p.ph + x * 0.01);
+      const y = cy + p.v * (lum - 14) * 0.8 + swirl * 10;
+      ctx.beginPath();
+      if (p.kind === "food") {
+        ctx.arc(x, y, 13, 0, Math.PI * 2);
+        ctx.fillStyle = COL.bolus;
+        ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = COL.bolusEdge; ctx.stroke();
+      } else {
+        ctx.arc(x, y, 10, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(90, 180, 145, 0.85)";
+        ctx.fill();
+      }
+    });
+    ctx.restore();
+
+    text("食團", 250, 150, 28, "#7a5526", "left", "bold");
+    ctx.beginPath(); ctx.arc(222, 140, 13, 0, Math.PI * 2); ctx.fillStyle = COL.bolus; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = COL.bolusEdge; ctx.stroke();
+    text("消化液", 400, 150, 28, "#2f7d62", "left", "bold");
+    ctx.beginPath(); ctx.arc(372, 140, 10, 0, Math.PI * 2); ctx.fillStyle = "rgba(90, 180, 145, 0.85)"; ctx.fill();
+
+    roundRect(190, 690, 900, 76, 14);
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+    ctx.strokeStyle = "#d0dae6"; ctx.lineWidth = 2; ctx.stroke();
+    text("蠕動亦有助把食團和消化液混合，促進消化。", W / 2, 740, 32, COL.accent, "center", "bold");
+  }
+
+  function mulberry(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function drawScene() {
+    ctx.clearRect(0, 0, W, H);
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#eef4fb");
+    bg.addColorStop(0.5, "#f8fafc");
+    bg.addColorStop(1, "#eef4fb");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    const t = sceneT;
+    const id = scenes[sceneIndex].id;
+    if (id === "layers") drawScene1(t);
+    else if (id === "circ") drawScene2(t);
+    else if (id === "longi") drawScene3(t);
+    else if (id === "peri") {
+      heading("圖7.10　蠕動（示意）");
+      drawPeristalsis(t, { speed: 55 });
+    } else if (id === "wave") {
+      heading("蠕動：波浪式交替的收縮向前推進");
+      drawPeristalsis(t, { speed: 95 });
+    } else drawScene6(t);
+
+    sceneBadge();
+  }
+
+  function loop(now) {
+    const rate = slow ? 0.45 : 1;
+    if (playing) sceneT += 0; // updated below
+    if (playing) {
+      // integrate by elapsed time
+    }
+    requestAnimationFrame(loop);
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (playing) sceneT += dt * (slow ? 0.45 : 1);
+    drawScene();
+    requestAnimationFrame(frame);
+  }
+
+  btnPlay.addEventListener("click", togglePlay);
+  document.getElementById("btnPrev").addEventListener("click", function () { goScene(sceneIndex - 1); });
+  document.getElementById("btnNext").addEventListener("click", function () { goScene(sceneIndex + 1); });
+  document.getElementById("btnRestart").addEventListener("click", restartScene);
+  btnSlow.addEventListener("click", toggleSlow);
+
+  window.addEventListener("keydown", function (e) {
+    if (e.code === "ArrowLeft") { e.preventDefault(); goScene(sceneIndex - 1); }
+    else if (e.code === "ArrowRight") { e.preventDefault(); goScene(sceneIndex + 1); }
+    else if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.code === "KeyR") { restartScene(); }
+    else if (e.code === "KeyS") { toggleSlow(); }
+  });
+
+  // Screenshot / classroom deep-link: ?scene=4&t=2&pause=1
+  const params = new URLSearchParams(location.search);
+  if (params.has("scene")) sceneIndex = clamp(parseInt(params.get("scene"), 10) - 1, 0, scenes.length - 1);
+  if (params.has("t")) sceneT = parseFloat(params.get("t")) || 0;
+  if (params.get("pause") === "1") playing = false;
+  if (params.get("slow") === "1") slow = true;
+
+  updateUI();
+  requestAnimationFrame(frame);
+
+  // expose for testing
+  window.__peri = {
+    geom: function (x, b) { return tubeGeom(x, b, {}); },
+    bolus: function (t) { return bolusAt(t, 55, 400, 1000).x; }
+  };
+})();
+</script>
+</body>
+</html>
